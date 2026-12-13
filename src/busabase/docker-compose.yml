@@ -1,0 +1,182 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Busabase 1.8.0 is a
+    # local-first workspace and
+    # context database for
+    # people and AI agents in
+    # one container on your
+    # TerraMaster NAS: open
+    # http://<NAS>:19051/dashboard/local
+    # for structured Bases
+    # (typed records, relations
+    # and views), Docs, Files,
+    # Skills, AirApps,
+    # Whiteboards and
+    # Workflows, with agent
+    # writes arriving as
+    # reviewable Change
+    # Requests and MCP, OpenAPI
+    # and CLI access included.
+    # It starts with an empty
+    # workspace that you fill
+    # yourself or through
+    # your agents.
+    # Packaged unmodified from
+    # the upstream project's
+    # official Docker Hub image
+    # busabase/busabase:1.8.0,
+    # version-pinned for amd64
+    # and arm64 (verified from
+    # the Docker Hub API), not
+    # latest. All data is in an
+    # embedded PGlite database
+    # with local file storage,
+    # so no external database,
+    # S3 or other service is
+    # needed. Licence: MIT
+    # (upstream LICENSE bundled
+    # verbatim as
+    # upstream-LICENSE.txt).
+    # Busabase is a project of
+    # its upstream authors and
+    # the name is not used to
+    # endorse this package.
+    image: busabase/busabase:1.8.0
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # One mount: the app data
+    # folder's data/ is /data
+    # in the container, the
+    # upstream default data
+    # root. It holds pgdata/
+    # (the embedded PGlite
+    # database) and storage/
+    # (uploaded files).
+    # Privacy: all of it lives
+    # only in this folder;
+    # deleting the app data
+    # folder deletes it
+    # together. Treat the
+    # folder and its backups
+    # as private. Use a local
+    # disk, not an SMB/NFS
+    # share (database locking),
+    # and run only one
+    # Busabase process on the
+    # same data folder.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/data
+    # Web UI and API:
+    # http://<NAS>:19051/dashboard/local
+    # (15419 inside the
+    # container, the only
+    # published port). Plain
+    # HTTP. WARNING, no
+    # authentication: the
+    # open-source edition has
+    # no login at all, because
+    # accounts, roles and
+    # permissions belong to the
+    # separate hosted Busabase
+    # Cloud, so anyone who can
+    # reach port 19051 can
+    # read, change and delete
+    # everything in the
+    # workspace. Keep port
+    # 19051 on a trusted LAN
+    # only, never expose it
+    # directly to the internet
+    # or through port
+    # forwarding, and reach it
+    # from outside only through
+    # a VPN or an
+    # authenticating HTTPS
+    # reverse proxy.
+    ports:
+      - "19051:15419"
+    # No secret is written in
+    # this file and none is
+    # needed: the embedded
+    # PGlite database and local
+    # file storage below are
+    # the upstream defaults,
+    # pinned here so the
+    # package cannot drift to
+    # an external database or
+    # S3. Telemetry is
+    # disabled and the file
+    # preview provider is the
+    # built-in local one, so
+    # previews never leave this
+    # NAS. The Cloud Connect
+    # tunnel, external
+    # PostgreSQL or S3 storage
+    # and any AI agent
+    # connections are not
+    # configured here and only
+    # send data to the services
+    # you enable yourself.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - NODE_ENV=production
+      - PORT=15419
+      - HOSTNAME=0.0.0.0
+      - NEXT_TELEMETRY_DISABLED=1
+      - BUSABASE_DATA_DIR=/data
+      - PG_DATABASE_URL=pglite:///data/pgdata
+      - STORAGE_URL=local:/data/storage?base_url=/api/storage&upload_url=/api/storage/upload
+      - BUSABASE_FILE_PREVIEW_PROVIDER=builtin
+      - HOME=/data
+    # Runs as the unprivileged
+    # nextjs user 1001:999
+    # from the first process,
+    # the same user the
+    # upstream image declares;
+    # no root phase and no
+    # capability is requested.
+    # The app only writes its
+    # database and files in the
+    # app data folder; the
+    # program files are
+    # world-readable. The app
+    # data folder must be
+    # writable by uid 1001 and gid 999.
+    # No privileged mode, host
+    # networking or devices are
+    # used.
+    user: "1001:999"
+    # Real probe: the upstream
+    # health endpoint answers
+    # 200 with status ok once
+    # the server is up (the
+    # same probe the upstream
+    # image declares). It only
+    # talks to 127.0.0.1 inside
+    # the container, using the
+    # image's own curl.
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:15419/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    # Third-party API
+    # disclosure: this package
+    # sends no telemetry and
+    # works offline. The Cloud
+    # Connect tunnel, external
+    # PostgreSQL or S3 storage,
+    # the optional PreviewFile
+    # file-preview service and
+    # any AI agent connections
+    # are not configured here
+    # and only send data to the
+    # services you enable
+    # yourself.
+
+x-app-meta:
+  web:
+    port: 19051
+    protocol: http
